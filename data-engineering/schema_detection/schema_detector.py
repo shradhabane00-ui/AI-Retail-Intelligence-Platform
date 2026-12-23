@@ -1,5 +1,7 @@
 
+import re
 import pandas as pd
+import json
 
 
 def detect_schema(df):
@@ -13,7 +15,17 @@ def detect_schema(df):
 
     empty_columns = []
 
-    # Check columns by position to handle duplicate names
+    identifier_keywords = [
+        "id",
+        "code",
+        "invoice",
+        "order",
+        "customer",
+        "product",
+        "stock",
+        "stockcode"
+    ]
+
     for index, column in enumerate(df.columns):
         series = df.iloc[:, index]
 
@@ -23,20 +35,48 @@ def detect_schema(df):
         detected_type = str(series.dtype)
         valid_values = series.dropna()
 
-        if series.dtype == "object" and len(valid_values) > 0:
+        normalized_name = re.sub(
+            r"[^a-z0-9]+",
+            "_",
+            str(column).strip().lower()
+        ).strip("_")
 
-            converted_dates = pd.to_datetime(
-                valid_values,
-                errors="coerce",
-                format="mixed"
+        column_parts = normalized_name.split("_")
+
+        is_identifier = any(
+            keyword in column_parts
+            for keyword in identifier_keywords
+        )
+
+        if is_identifier:
+            detected_type = "identifier"
+
+        elif series.dtype == "object" and len(valid_values) > 0:
+
+            text_values = valid_values.astype(str).str.strip()
+
+            date_pattern = (
+                r"^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}"
+                r"([ T].*)?$"
+                r"|^\d{1,2}[-/][A-Za-z]{3,}[-/]\d{2,4}$"
             )
 
-            date_ratio = converted_dates.notna().mean()
+            date_signal_ratio = text_values.str.match(
+                date_pattern,
+                flags=re.IGNORECASE
+            ).mean()
 
-            if date_ratio >= 0.8:
-                detected_type = "datetime"
+            if date_signal_ratio >= 0.8:
+                converted_dates = pd.to_datetime(
+                    valid_values,
+                    errors="coerce",
+                    format="mixed"
+                )
 
-            else:
+                if converted_dates.notna().mean() >= 0.8:
+                    detected_type = "datetime"
+
+            if detected_type == "object":
                 converted_numbers = pd.to_numeric(
                     valid_values,
                     errors="coerce"
@@ -62,10 +102,14 @@ def detect_schema(df):
             "column_name": column,
             "data_type": detected_type,
             "missing_values": int(series.isnull().sum()),
-            "missing_percentage": round(
+            "missing_percentage": float(round(
                 (series.isnull().sum() / len(df)) * 100, 2
-            ) if len(df) > 0 else 0,
-            "unique_values": int(series.nunique()),
+            )) if len(df) > 0 else 0.0,
+            "unique_values": int(
+                series.dropna()
+                .map(lambda value: json.dumps(value, sort_keys=True, default=str))
+                .nunique()
+            ),
             "quality_status": quality_status
         }
 
