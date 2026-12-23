@@ -1,0 +1,34 @@
+
+# Data manipulation
+pandas
+numpy
+
+# Database connectivity
+sqlalchemy
+psycopg2-binary
+
+# Data validation
+pandera
+
+# Data profiling
+ydata-profiling
+
+# Visualization
+matplotlib
+seaborn
+
+# Configuration management
+python-dotenv
+
+# Excel support
+openpyxl
+
+# Testing
+pytest
+
+# Jupyter notebooks
+jupyter
+ipykernel
+
+# API and file handling
+requests
