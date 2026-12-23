@@ -20,8 +20,8 @@ def detect_schema(df):
         "code",
         "invoice",
         "order",
-        "customer",
-        "product",
+        "customer_id",
+        "product_id",
         "stock",
         "stockcode"
     ]
@@ -43,9 +43,9 @@ def detect_schema(df):
 
         column_parts = normalized_name.split("_")
 
-        is_identifier = any(
-            keyword in column_parts
-            for keyword in identifier_keywords
+        is_identifier = (
+            any(keyword in column_parts for keyword in identifier_keywords)
+            or normalized_name in identifier_keywords
         )
 
         if is_identifier:
